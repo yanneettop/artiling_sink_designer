@@ -14,6 +14,7 @@ import { exportCanvasPng, exportPdf, exportPng, exportSvg } from './lib/export'
 import { loadDesigns, loadDraft, nextReference, persistDesign, removeDesign, sameDesign, saveDraft } from './lib/storage'
 import { priceDesign } from './pricing/fromDesign'
 import { createDefaultDesign, createId, type SinkDesign, type ViewName } from './types/sink'
+import { useSinkMcp } from './mcp/useSinkMcp'
 
 const tabs: { key: ViewName; label: string }[] = [
   { key: 'quote', label: 'Quote' }, { key: 'top', label: 'Top' }, { key: 'side', label: 'Section' }, { key: 'front', label: 'Front' },
@@ -54,6 +55,11 @@ export default function App() {
     setNotice(message)
     noticeTimer.current = window.setTimeout(() => setNotice(''), 2800)
   }, [])
+  useSinkMcp({ design, saved, baseline, showStart }, (next) => {
+    setDesign(next.design); setSaved(next.saved); setBaseline(next.baseline); setShowStart(next.showStart)
+    setDrawerOpen(false)
+    notify('Design updated through MCP')
+  })
   useEffect(() => { if (initialDraft) noticeTimer.current = window.setTimeout(() => setNotice(''), 2800) }, [])
 
   // Autosave the working design so a refresh never loses an enquiry.
@@ -87,7 +93,7 @@ export default function App() {
   const save = () => {
     const next = { ...design, updatedAt: new Date().toISOString() }
     const result = persistDesign(next)
-    if (!result.ok) return notify('Save failed. Browser storage is full or blocked.')
+    if (!result.ok) return notify('Save failed. Local storage is full or blocked.')
     setDesign(next); setBaseline(next); setSaved(result.designs)
     notify(errorCount ? `Saved with ${errorCount} geometry check${errorCount > 1 ? 's' : ''} outstanding` : 'Design saved')
   }

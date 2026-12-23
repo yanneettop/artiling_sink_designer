@@ -100,9 +100,8 @@ fieldset.field { border: 0; margin: 0; padding: 0; min-width: 0; }
 .review-link:hover { background: var(--ink); color: #f7f6f2; }
 
 /* 3D options */
-.view-3d-options { position: absolute; top: 24px; right: 24px; z-index: 2; display: flex; gap: 8px; align-items: stretch; }
-.view-3d-controls.static { position: static; }
-.surface-select { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 4px 0 10px; border: 1px solid #b9bab4; background: rgba(253,253,251,.92); font-family: var(--technical); font-size: 9px; text-transform: uppercase; letter-spacing: .06em; color: #5f5e58; }
+.view-3d-options { display: flex; flex-wrap: wrap; gap: 8px; max-width: 100%; }
+.surface-select { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 4px 0 10px; border: 1px solid #b9bab4; background: rgba(253,253,251,.92); font-family: var(--technical); font-size: 9px; text-transform: uppercase; letter-spacing: .06em; color: #5f5e58; pointer-events: auto; }
 .surface-select select { height: 26px; border: 0; background: transparent; font-family: var(--technical); font-size: 10px; color: var(--ink); cursor: pointer; }
 
 /* Tabs */
@@ -224,8 +223,6 @@ fieldset.field { border: 0; margin: 0; padding: 0; min-width: 0; }
   .segmented label { min-height: 44px; font-size: 11.5px; }
   .section-summary { font-size: 10px; }
   .header-reference { display: none; }
-  .view-3d-options { top: auto; bottom: 44px; left: 12px; right: 12px; flex-wrap: wrap; }
-  .view-3d-options .view-3d-controls button { min-height: 40px; }
   .surface-select { height: 42px; }
   .fall-3d-indicator { display: none; }
   .mobile-show-preview { min-height: 40px; }

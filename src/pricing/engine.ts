@@ -17,6 +17,7 @@ export interface PricingInput {
   mounting: MountingType
   shape: ShapeType
   upstand: boolean
+  sideUpstands?: boolean
   shelves: number
   /** Number of vanity drawers (0 when no vanity). */
   drawers: number
@@ -210,6 +211,7 @@ export function calculatePrice(input: PricingInput): PriceResult {
   if (input.delivery === 'Manual') warn('delivery-manual', 'review', 'Manual delivery price. Confirm before quoting.')
   if (input.installation === 'Manual') warn('installation-manual', 'review', 'Manual installation price. Confirm before quoting.')
   if (input.manualComplexity > 0) warn('allowance', 'review', 'Manual complexity allowance entered. Review recommended.')
+  if (input.upstand && input.sideUpstands) warn('side-upstands', 'review', 'Full-depth side upstands: confirm additional fabrication in the manual complexity allowance. The upstand rate is unchanged.')
   for (const flag of input.reviewFlags) warn(`flag-${flag}`, 'approval', `${flag}. Artan confirmation required.`)
   if (input.materialSupply === 'TBC') warn('material-tbc', 'info', 'Porcelain supply not confirmed. Material is not included.')
   if (input.materialSupply === 'Artiling' && !(input.materialCost > 0)) warn('material-cost', 'info', 'Enter the porcelain supplier cost.')

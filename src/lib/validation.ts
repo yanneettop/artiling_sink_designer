@@ -61,7 +61,7 @@ export function validateGeometry(g: SinkGeometry): ValidationErrors {
     if (d.drainType === 'Linear' && (d.drainOffsetBack < 0 || d.drainOffsetBack + d.drainWidth > g.basinDepth)) set('drainOffsetBack', 'Drain must sit inside the basin depth.')
   }
   if (d.drainType === 'Concealed Linear') {
-    if (d.coverPlateDepth <= 0 || d.coverPlateDepth >= g.basinDepth) set('coverPlateDepth', 'Cover plate must be shallower than the basin opening.')
+    if (d.coverPlateDepth <= 0 || d.coverPlateDepth + d.drainGap >= g.basinDepth) set('coverPlateDepth', 'The cover and its front gap must leave room for the basin floor.')
   }
 
   if (d.tapType === 'Deck Mounted') {

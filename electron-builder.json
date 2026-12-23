@@ -1,0 +1,22 @@
+{
+  "appId": "com.artiling.sinkdesigner",
+  "productName": "Artiling Sink Designer",
+  "directories": { "output": "release" },
+  "files": ["dist/**/*", "electron/main.cjs", "electron/preload.cjs", "electron/mcp-bridge.cjs", "mcp-dist/**/*", "public/icons/artiling-icon-512.png", "package.json"],
+  "asar": true,
+  "extraResources": [{ "from": "mcp-dist/stdio-cli.cjs", "to": "mcp/stdio-cli.cjs" }],
+  "npmRebuild": false,
+  "win": {
+    "target": [{ "target": "nsis", "arch": ["x64"] }],
+    "icon": "public/icons/artiling-icon-512.png",
+    "artifactName": "Artiling-Sink-Designer-${version}-Setup.${ext}"
+  },
+  "nsis": {
+    "oneClick": false,
+    "perMachine": false,
+    "allowToChangeInstallationDirectory": true,
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true,
+    "deleteAppDataOnUninstall": false
+  }
+}

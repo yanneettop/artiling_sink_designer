@@ -15,6 +15,7 @@ export function pricingInputFromDesign(d: SinkDesign): PricingInput {
     mounting: d.mountingType,
     shape: d.shapeType,
     upstand: d.upstandEnabled,
+    sideUpstands: d.upstandEnabled && d.sideUpstandsEnabled,
     shelves: d.shelfCount,
     drawers: d.drawersEnabled ? d.drawerCount : 0,
     vanityCladding: d.vanityCladding,

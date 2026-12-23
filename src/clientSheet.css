@@ -38,3 +38,5 @@
 .quote-sheet .sheet-axonometric .projected-dimension line { stroke: #8a8377; stroke-width: 1.1; }
 .quote-sheet .sheet-axonometric .projected-dimension line.extension { stroke: #b9afa2; stroke-width: .9; opacity: 1; }
 .quote-sheet .sheet-axonometric .projected-dimension text { font-size: 21px; font-weight: 400; letter-spacing: .06em; fill: var(--qs-body); stroke: var(--qs-page); stroke-width: 6px; }
+.drawing-insert .sheet-axonometric .projected-dimension text { font-size: 16px; letter-spacing: .02em; }
+.drawing-insert .compact-svg { overflow: visible; }

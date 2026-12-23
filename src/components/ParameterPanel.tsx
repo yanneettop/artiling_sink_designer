@@ -227,12 +227,17 @@ export function ParameterPanel({ design: d, geometry: g, errors, price, warnings
         <NumberField label="Matching porcelain shelves" value={d.shelfCount} min={0} max={6} onChange={set('shelfCount')} hint={d.shelfCount ? `${d.shelfCount} × ${rate('shelf')}` : `${rate('shelf')} each`} />
         <Toggle label="Matching upstand" detail={`+${rate('matchingUpstand')}`} checked={d.upstandEnabled} onChange={set('upstandEnabled')} />
         {d.upstandEnabled && <NumberField label="Upstand height" value={d.backUpstandHeight} suffix="mm" min={0} max={1500} step={10} onChange={set('backUpstandHeight')} error={errors.backUpstandHeight} />}
+        {d.upstandEnabled && <Toggle label="Left & right upstands" detail="Full-depth side returns, same height as rear" checked={d.sideUpstandsEnabled} onChange={set('sideUpstandsEnabled')} />}
+        <Toggle label="Wall to wall" detail="Fit between two side walls" checked={d.wallToWall} onChange={(wallToWall) => onChange(wallToWall ? { wallToWall, upstandEnabled: true, sideUpstandsEnabled: true } : { wallToWall })} />
+        {d.wallToWall && <p className="parameter-note">The 3D room follows the sink width, with a wall at each end.</p>}
+        {d.upstandEnabled && d.sideUpstandsEnabled && <p className="inline-warning level-review">Side return fabrication is additional detailing. Confirm the allowance in Pricing controls.</p>}
       </Section>
 
       <Section step="5" title="Material" summary={materialSummary} open={open.material} onToggle={() => toggle('material')} flagged={flag('material')}>
         <Segmented label="Porcelain supply" value={d.materialSupply} options={MATERIAL_SUPPLY} onChange={set('materialSupply')} labels={{ TBC: 'Not confirmed', Client: 'Client', Artiling: 'Artiling' }} />
         {d.materialSupply === 'Artiling' && <NumberField label="Supplier cost" prefix="£" decimal value={d.materialCost} {...INPUT.money} onChange={set('materialCost')} hint={`Charged at cost + ${Math.round(MATERIAL_MARKUP[mode] * 100)}% handling / waste = ${formatGbp(price.groupTotals.material)}`} />}
         <TextField label="Porcelain reference" value={d.material} onChange={set('material')} placeholder="Supplier, range, colour, slab size" />
+        <Toggle label="Slab specification confirmed" detail="Show porcelain thickness on the client sheet" checked={d.slabConfirmed} onChange={set('slabConfirmed')} />
         <SelectField label="Finish" value={d.finish} options={FINISHES} onChange={set('finish')} />
         <Toggle label="Difficult or premium porcelain" detail="Artan confirmation" checked={d.reviewFlags.includes('Difficult porcelain')} onChange={(on) => onChange({ reviewFlags: on ? [...d.reviewFlags, 'Difficult porcelain'] : d.reviewFlags.filter((f) => f !== 'Difficult porcelain') })} />
         <TextField label="Material notes" value={d.materialNotes} onChange={set('materialNotes')} multiline />

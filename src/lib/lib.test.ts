@@ -25,7 +25,8 @@ describe('geometry', () => {
 
   it('always places a concealed drain at the rear', () => {
     const g = calculateGeometry(design({ drainType: 'Concealed Linear', drainPosition: 'Centre' }))
-    expect(g.drainY).toBe(g.edgeBack + 20)
+    expect(g.drainY).toBe(g.edgeBack + 50)
+    expect(g.concealedLid).toEqual({ depth: 100, gap: 5, valveDiameter: 32 })
   })
 })
 
@@ -77,6 +78,25 @@ describe('storage', () => {
 })
 
 describe('client summary', () => {
+  it('describes three-sided upstands and wall-to-wall fit without inventing a side return rate', () => {
+    const d = design({ upstandEnabled: true, sideUpstandsEnabled: true, wallToWall: true, backUpstandHeight: 300 })
+    const price = priceDesign(d)
+    const text = clientSummaryText(d, calculateGeometry(d), price)
+    expect(text).toContain('300 mm rear, left and right upstands')
+    expect(text).toContain('wall to wall')
+    expect(price.warnings.some(w => w.key === 'side-upstands')).toBe(true)
+    expect(price.recommendedPrice).toBe(priceDesign({ ...d, sideUpstandsEnabled: false }).recommendedPrice)
+    const disabled = { ...d, upstandEnabled: false }
+    expect(priceDesign(disabled).warnings.some(w => w.key === 'side-upstands')).toBe(false)
+    expect(clientSummaryText(disabled, calculateGeometry(disabled), priceDesign(disabled))).not.toContain('rear, left and right upstands')
+  })
+  it('keeps old designs open-sided and preserves the new options on reload', () => {
+    const legacy = migrateDesign({ overallWidth: 950, upstandEnabled: true, backUpstandHeight: 300 })
+    expect(legacy.wallToWall).toBe(false)
+    expect(legacy.sideUpstandsEnabled).toBe(false)
+    const saved = { ...legacy, sideUpstandsEnabled: true, wallToWall: true }
+    expect(migrateDesign(JSON.parse(JSON.stringify(saved)))).toEqual(saved)
+  })
   it('omits internal controls', () => {
     const d = design({ clientName: 'Test', directJobCost: 400, pricingMode: 'Portfolio' })
     const text = clientSummaryText(d, calculateGeometry(d), priceDesign(d))
@@ -173,8 +193,8 @@ describe('standard Artiling basin levels', () => {
 
   it('derives the slope angle from the run in front of the drain cover', () => {
     const g = standard()
-    expect(g.slopeRun).toBe(370 - 40)
-    expect(g.slopeAngle).toBeCloseTo(Math.atan(85 / 330) * 180 / Math.PI)
+    expect(g.slopeRun).toBe(370 - 100 - 5)
+    expect(g.slopeAngle).toBeCloseTo(Math.atan(85 / 265) * 180 / Math.PI)
     // A deeper sink keeps the two levels and flattens the slope.
     const deep = calculateGeometry(design({ overallWidth: 1545, overallDepth: 600, overallHeight: 150 }))
     expect([deep.bowlDepthFront, deep.bowlDepthRear]).toEqual([35, 120])

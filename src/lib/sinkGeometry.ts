@@ -49,7 +49,9 @@ export interface SinkGeometry {
   bowlDepthDrain: number
   /** True when the floor ends on a concealed rear drain cover. */
   concealedDrain: boolean
-  /** Horizontal length of the sloping floor, mm (basin depth less the drain cover). */
+  /** Rear porcelain lid, its front joint, and the centred push valve. Dimensions in mm. */
+  concealedLid: { depth: number; gap: number; valveDiameter: number } | null
+  /** Horizontal length of the sloping floor, mm (basin depth less the lid and its joint). */
   slopeRun: number
   /** Floor slope, degrees, derived from the fall and the run. 0 when level. */
   slopeAngle: number
@@ -126,9 +128,13 @@ export function calculateGeometry(design: SinkDesign): SinkGeometry {
   const basins = Array.from({ length: count }, (_, index) => ({ x: edgeLeft + index * (eachWidth + dividerWidth), width: eachWidth }))
 
   // Concealed linear drains always sit against the rear wall.
-  const atRear = design.drainType === 'Concealed Linear' || design.drainPosition === 'Rear'
+  const concealedDrain = design.drainType === 'Concealed Linear'
+  const lidDepth = Math.min(Math.max(0, design.coverPlateDepth), Math.max(0, basinDepth - 1))
+  const gap = Math.min(Math.max(0, design.drainGap), Math.max(0, basinDepth - lidDepth - 1))
+  const concealedLid = concealedDrain ? { depth: lidDepth, gap, valveDiameter: Math.min(32, lidDepth * .8, eachWidth * .8) } : null
+  const atRear = concealedDrain || design.drainPosition === 'Rear'
   const drainY = atRear
-    ? design.drainType === 'Concealed Linear' ? edgeBack + design.coverPlateDepth / 2
+    ? concealedLid ? edgeBack + concealedLid.depth / 2
       : design.drainType === 'Linear' ? edgeBack + design.drainOffsetBack + design.drainWidth / 2 : edgeBack + design.drainOffsetBack
     : edgeBack + basinDepth / 2
   const customDrainX = count === 1 && design.drainType === 'Circular' && !design.centreDrainAutomatically
@@ -163,9 +169,7 @@ export function calculateGeometry(design: SinkDesign): SinkGeometry {
   }
 
   // Concealed drain: the slope ends flush with the top of the cover; the channel void sits beneath it.
-  const concealedDrain = design.drainType === 'Concealed Linear'
-  const coverDepth = concealedDrain ? Math.min(design.coverPlateDepth, basinDepth - 1) : 0
-  const slopeRun = Math.max(1, basinDepth - coverDepth)
+  const slopeRun = Math.max(1, basinDepth - (concealedLid ? concealedLid.depth + concealedLid.gap : 0))
   const floorFall = Math.abs(bowlDepthRear - bowlDepthFront)
   const slopeAngle = fallToDrain || floorFall === 0 ? 0 : Math.atan(floorFall / slopeRun) * 180 / Math.PI
   const coverUnderside = bowlDepthRear + design.porcelainThickness
@@ -175,7 +179,7 @@ export function calculateGeometry(design: SinkDesign): SinkGeometry {
   return {
     design, basinWidth, basinDepth, edgeLeft, edgeRight, edgeFront, edgeBack, dividerWidth, basins, drains,
     drainX: drains[0].x, drainY, tapHoles, tapX: tapCentres[0] ?? design.overallWidth / 2, tapY, maximumInternalDepth,
-    bowlDepthFront, bowlDepthRear, fallToDrain, concealedDrain, slopeRun, slopeAngle, drainChannelBottom, drainChannelDepth,
+    bowlDepthFront, bowlDepthRear, fallToDrain, concealedDrain, concealedLid, slopeRun, slopeAngle, drainChannelBottom, drainChannelDepth,
     bowlDepthDrain: fallToDrain ? bowlDepthDrain : atRear ? bowlDepthRear : (bowlDepthFront + bowlDepthRear) / 2,
     drawerWidth: design.drawerAutoWidth ? design.overallWidth : design.drawerWidth,
   }

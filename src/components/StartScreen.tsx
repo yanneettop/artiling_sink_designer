@@ -35,7 +35,7 @@ export function StartScreen({ designs, onNew, onBrowse, onOpen }: Props) {
           <ArrowRight size={15} />
         </button>)}
       </div>
-      <p className="local-note">Projects are stored locally in this browser.</p>
+      <p className="local-note">Projects are stored locally on this device.</p>
     </aside>
   </main>
 }

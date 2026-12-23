@@ -1,4 +1,4 @@
-import { createContext, useContext, type ReactNode, type Ref } from 'react'
+import { createContext, useContext, useId, type ReactNode, type Ref } from 'react'
 import type { SinkGeometry } from '../lib/sinkGeometry'
 
 /** Drawing colours. The client sheet swaps in the warm quote palette; every other view keeps the default. */
@@ -69,12 +69,15 @@ function DrainSymbol({ g, sx, sy, x, y }: { g: SinkGeometry; sx: number; sy: num
   if (d.drainType === 'Linear') return <rect x={x - drainWidth / 2} y={y - height / 2} width={drainWidth} height={height} fill={pal.ink} rx="1" />
   // The concealed-drain lid runs the full internal width of the basin; the drainage slot is its front edge.
   const coverWidth = basinW * sx
-  const coverH = Math.max(7, d.coverPlateDepth * sy)
-  const slot = Math.min(coverH * .35, Math.max(1.6, d.drainGap * sy))
+  const lid = g.concealedLid
+  if (!lid || lid.depth <= 0) return null
+  const coverH = lid.depth * sy
+  const slot = lid.gap * sy
   const top = y - coverH / 2
   return <g>
-    <rect x={x - coverWidth / 2} y={top} width={coverWidth} height={coverH - slot} fill={pal.slab} stroke={pal.ink} strokeWidth={1.1 * pal.lw} />
-    <rect x={x - coverWidth / 2} y={top + coverH - slot} width={coverWidth} height={slot} fill={pal.ink} />
+    <rect x={x - coverWidth / 2} y={top} width={coverWidth} height={coverH} fill={pal.slab} stroke={pal.ink} strokeWidth={1.1 * pal.lw} />
+    <rect x={x - coverWidth / 2} y={top + coverH} width={coverWidth} height={slot} fill={pal.ink} />
+    <circle aria-label="Centred push valve" cx={x} cy={y} r={lid.valveDiameter * sx / 2} fill={pal.slab} stroke={pal.ink} strokeWidth={pal.lw} />
   </g>
 }
 
@@ -119,6 +122,7 @@ export function TopView({ g, compact = false, showDimensions = !compact, svgRef 
         return <g key={`fall-${index}`}>{corners.map(([cx, cy], i) => <line key={i} x1={ox + cx * scale} y1={oy + cy * scale} x2={ox + drain.x * scale} y2={oy + drain.y * scale} stroke={pal.mid} strokeWidth={.7 * pal.lw} strokeDasharray="3 2" />)}</g>
       })}
       {d.upstandEnabled && <rect x={ox} y={oy} width={w} height={Math.max(4, d.porcelainThickness * scale)} fill={pal.cut} stroke={pal.ink} strokeWidth={1 * pal.lw} />}
+      {d.upstandEnabled && d.sideUpstandsEnabled && [ox, ox + w - d.porcelainThickness * scale].map(x => <rect key={x} aria-label="Side upstand" x={x} y={oy + d.porcelainThickness * scale} width={d.porcelainThickness * scale} height={h - d.porcelainThickness * scale} fill={pal.cut} stroke={pal.ink} strokeWidth={pal.lw} />)}
       {g.drains.map((drain, index) => <DrainSymbol key={index} g={g} sx={scale} sy={scale} x={ox + drain.x * scale} y={oy + drain.y * scale} />)}
       {d.tapType === 'Deck Mounted' && g.tapHoles.map((hole, i) => <circle key={i} cx={ox + hole.x * scale} cy={oy + hole.y * scale} r={Math.max(3, d.tapHoleDiameter * scale / 2)} fill="none" stroke={pal.ink} strokeWidth={1.3 * pal.lw} />)}
       {d.tapType === 'Wall Mounted' && g.tapHoles.map((hole, i) => <g key={i}>
@@ -141,8 +145,8 @@ export function TopView({ g, compact = false, showDimensions = !compact, svgRef 
       {d.drainType === 'Concealed Linear'
         // Label sits in the basin just in front of the lid, clear of the basin-depth dimension on the right;
         // it shortens to fit narrow basins.
-        ? <text x={bx + 5} y={by + Math.max(7, d.coverPlateDepth * scale) + 9} className="technical-label" style={{ stroke: pal.basin }}>
-          {['CONCEALED DRAIN / FULL WIDTH COVER', 'CONCEALED DRAIN COVER', 'DRAIN COVER'].find((label, i, all) => (g.basins.length === 1 || i > 0) && (label.length * 5.4 < g.basins[0].width * scale - 30 || i === all.length - 1))}
+        ? <text x={bx + 5} y={by + ((g.concealedLid?.depth ?? 0) + (g.concealedLid?.gap ?? 0)) * scale + 9} className="technical-label" style={{ stroke: pal.basin }}>
+          {[`${d.coverPlateDepth} mm COVER · PUSH VALVE`, 'COVER / PUSH VALVE', 'PUSH VALVE'].find((label, i, all) => label.length * 5.4 < g.basins[0].width * scale - 30 || i === all.length - 1)}
         </text>
         : <text x={drainX} y={drainY - 15} textAnchor="middle" className="technical-label">{d.drainType === 'Circular' ? 'ROUND' : 'LINEAR'} DRAIN</text>}
       {g.basins.length > 1 && !compact && <text x={bx + bw / 2} y={by + bh - 10} textAnchor="middle" className="technical-label">{g.basins.length} BASINS · {Math.round(g.dividerWidth)} mm DIVIDERS</text>}
@@ -156,12 +160,13 @@ export function FrontView({ g, compact = false, showDimensions = !compact, svgRe
   const drawerHeights = d.drawersEnabled ? d.drawerHeights.slice(0, d.drawerCount) : []
   const drawerWidthMm = d.drawerAutoWidth ? d.overallWidth : d.drawerWidth
   const drawerAssemblyHeight = d.drawersEnabled ? d.drawerTopGap + drawerHeights.reduce((sum, height) => sum + height, 0) + Math.max(0, drawerHeights.length - 1) * d.drawerGap : 0
-  const totalHeight = d.overallHeight + drawerAssemblyHeight
+  const upstandHeight = d.upstandEnabled ? d.backUpstandHeight : 0
+  const totalHeight = d.overallHeight + drawerAssemblyHeight + upstandHeight
   const maxWidth = Math.max(d.overallWidth, d.drawersEnabled ? drawerWidthMm : 0)
   const scale = Math.min((compact ? 360 : 610) / maxWidth, (compact ? 185 : 330) / totalHeight)
   const w = d.overallWidth * scale, h = d.overallHeight * scale
   const centreX = compact ? 235 : 410
-  const ox = centreX - w / 2, oy = compact ? 68 : 105
+  const ox = centreX - w / 2, oy = (compact ? 68 : 105) + upstandHeight * scale
   const drawerW = drawerWidthMm * scale
   const drawerX = centreX - drawerW / 2
   let nextDrawerY = oy + h + d.drawerTopGap * scale
@@ -173,6 +178,8 @@ export function FrontView({ g, compact = false, showDimensions = !compact, svgRe
   })
   const subtitle = d.drawersEnabled ? `${d.overallWidth} × ${d.overallHeight} mm / ${d.drawerCount} DRAWERS` : `${d.overallWidth} × ${d.overallHeight} mm`
   return <ViewFrame svgRef={svgRef} compact={compact} title="FRONT ELEVATION" subtitle={subtitle} viewBox={compact ? '0 0 470 300' : '0 0 820 530'}>
+    {upstandHeight > 0 && <rect aria-label="Rear upstand" x={ox} y={oy - upstandHeight * scale} width={w} height={upstandHeight * scale} fill={pal.basin} stroke={pal.ink} strokeWidth={pal.lw} />}
+    {upstandHeight > 0 && d.sideUpstandsEnabled && [ox, ox + w - d.porcelainThickness * scale].map(x => <rect key={x} aria-label="Side upstand" x={x} y={oy - upstandHeight * scale} width={d.porcelainThickness * scale} height={upstandHeight * scale} fill={pal.cut} stroke={pal.ink} strokeWidth={pal.lw} />)}
     <rect x={ox} y={oy} width={w} height={h} fill={pal.slab} stroke={pal.ink} strokeWidth={2 * pal.lw} />
     {!compact && <text x={ox + 10} y={oy + 18} className="technical-label">ONE-PIECE PORCELAIN FASCIA</text>}
     {renderedDrawers.map((drawer) => <g key={drawer.index}>
@@ -195,20 +202,26 @@ export function FrontView({ g, compact = false, showDimensions = !compact, svgRe
  * Height drawn in section. Tall pedestals are shown broken just below the basin
  * so the basin stays legible; the height dimension still states the true value.
  */
-export function sectionShownHeight(g: SinkGeometry): { shown: number; broken: boolean } {
+export function sectionShownHeight(g: SinkGeometry, detail = false): { shown: number; broken: boolean } {
   const deepest = Math.max(g.bowlDepthRear, g.bowlDepthFront, g.bowlDepthDrain, g.drainChannelBottom) + g.design.porcelainThickness
+  if (detail) {
+    const shown = Math.min(g.design.overallHeight, deepest + 24)
+    return { shown, broken: shown < g.design.overallHeight }
+  }
   const broken = g.design.overallHeight > deepest + 260
   return { shown: broken ? deepest + 120 : g.design.overallHeight, broken }
 }
 
-export function SideView({ g, compact = false, showDimensions = !compact, svgRef }: { g: SinkGeometry; compact?: boolean; showDimensions?: boolean; svgRef?: Ref<SVGSVGElement> }) {
+export function SideView({ g, compact = false, showDimensions = !compact, detail = false, svgRef }: { g: SinkGeometry; compact?: boolean; showDimensions?: boolean; detail?: boolean; svgRef?: Ref<SVGSVGElement> }) {
   const pal = usePalette()
   const d = g.design
-  const { shown, broken } = sectionShownHeight(g)
-  const totalH = shown + (d.upstandEnabled ? d.backUpstandHeight : 0)
+  const { shown, broken } = sectionShownHeight(g, detail)
+  const upstand = d.upstandEnabled ? d.backUpstandHeight : 0
+  const shownUpstand = detail ? Math.min(upstand, 35) : upstand
+  const totalH = shown + shownUpstand
   const scale = Math.min((compact ? 330 : 540) / d.overallDepth, (compact ? 165 : 315) / totalH)
   const w = d.overallDepth * scale, h = shown * scale
-  const ox = compact ? 75 : 150, oy = compact ? 92 + (d.upstandEnabled ? d.backUpstandHeight * scale : 0) : 130 + (d.upstandEnabled ? d.backUpstandHeight * scale : 0)
+  const ox = compact ? 75 : 150, oy = (compact ? 92 : 130) + shownUpstand * scale
   const backX = ox, frontX = ox + w
   const frontBaseY = oy + g.bowlDepthFront * scale
   const rearBaseY = oy + g.bowlDepthRear * scale
@@ -242,8 +255,8 @@ export function SideView({ g, compact = false, showDimensions = !compact, svgRef
   }
   return <ViewFrame svgRef={svgRef} compact={compact} title="SIDE SECTION A-A" subtitle={`${d.overallDepth} × ${d.overallHeight} mm${d.mountingType === 'Wall Mounted' ? ' · wall-mounted' : ''}`} viewBox={compact ? '0 0 470 300' : '0 0 820 530'}>
     {d.mountingType === 'Wall Mounted' && <g>
-      <rect x={backX - 16} y={oy - (d.upstandEnabled ? d.backUpstandHeight * scale : 0) - 24} width={14} height={h + (d.upstandEnabled ? d.backUpstandHeight * scale : 0) + 48} fill="url(#cutHatch)" stroke="none" />
-      <line x1={backX - 2} x2={backX - 2} y1={oy - (d.upstandEnabled ? d.backUpstandHeight * scale : 0) - 24} y2={oy + h + 24} stroke={pal.ink} strokeWidth={1.2 * pal.lw} />
+      <rect x={backX - 16} y={oy - shownUpstand * scale - 24} width={14} height={h + shownUpstand * scale + 48} fill="url(#cutHatch)" stroke="none" />
+      <line x1={backX - 2} x2={backX - 2} y1={oy - shownUpstand * scale - 24} y2={oy + h + 24} stroke={pal.ink} strokeWidth={1.2 * pal.lw} />
       {showDimensions && <text x={backX - 9} y={oy + h + 36} textAnchor="middle" className="technical-label">WALL</text>}
     </g>}
     {d.tapType === 'Wall Mounted' && <path d={`M ${backX - 2} ${oy - 26} h ${Math.max(18, g.edgeBack * scale + 10)} v 7`} fill="none" stroke={pal.ink} strokeWidth={3 * pal.lw} strokeLinecap="round" />}
@@ -259,25 +272,32 @@ export function SideView({ g, compact = false, showDimensions = !compact, svgRef
     <line x1={backX} y1={oy} x2={basinBackX} y2={oy} stroke={pal.ink} strokeWidth={2 * pal.lw} />
     <line x1={basinFrontX} y1={oy} x2={frontX} y2={oy} stroke={pal.ink} strokeWidth={2 * pal.lw} />
     <polyline points={floorPoints} fill="none" stroke={pal.ink} strokeWidth={2 * pal.lw} strokeLinejoin="round" />
-    {d.upstandEnabled && <rect x={backX} y={oy - d.backUpstandHeight * scale} width={d.porcelainThickness * scale} height={d.backUpstandHeight * scale} fill="url(#cutHatch)" stroke={pal.ink} strokeWidth={1.5 * pal.lw} />}
-    {concealedAtRear && (() => {
+    {d.upstandEnabled && <rect x={backX} y={oy - shownUpstand * scale} width={d.porcelainThickness * scale} height={shownUpstand * scale} fill="url(#cutHatch)" stroke={pal.ink} strokeWidth={1.5 * pal.lw} />}
+    {d.upstandEnabled && d.sideUpstandsEnabled && !detail && <rect aria-label="Side return outline" x={backX + d.porcelainThickness * scale} y={oy - shownUpstand * scale} width={w - d.porcelainThickness * scale} height={shownUpstand * scale} fill="none" stroke={pal.soft} strokeDasharray="5 3" strokeWidth={pal.lw} />}
+    {detail && upstand > shownUpstand && <g aria-label="Upstand continues above detail">
+      <rect x={backX - 2} y={oy - shownUpstand * scale - 2} width={d.porcelainThickness * scale + 4} height={5} fill={pal.paper} />
+      <path d={`M ${backX - 3} ${oy - shownUpstand * scale + 2} l 5 -3 l 5 6 l 5 -3`} fill="none" stroke={pal.ink} strokeWidth={pal.lw} />
+    </g>}
+    {g.concealedLid && (() => {
+      const lid = g.concealedLid
       // Thin porcelain lid, top flush with the end of the slope; a drainage slot is left at its front edge.
       const lidH = Math.max(3, d.porcelainThickness * scale)
-      const lidW = Math.max(4, slopeStartX - basinBackX - Math.max(1.5, d.drainGap * scale))
-      const wasteX = (basinBackX + slopeStartX) / 2
-      const wasteHalf = Math.min((slopeStartX - basinBackX) * .25, Math.max(2, 20 * scale))
+      const lidW = lid.depth * scale
+      const wasteX = drainSX
+      const wasteHalf = lid.valveDiameter * scale / 2
       // Label sits above the rim with a leader so it never crosses the depth dimension or the cavity walls.
       const labelX = slopeStartX + (compact ? 22 : 34)
       const labelY = oy - (compact ? 10 : 14)
       return <g>
         <rect x={basinBackX} y={rearBaseY} width={lidW} height={lidH} fill={pal.cut} stroke={pal.ink} strokeWidth={1 * pal.lw} />
+        <rect aria-label="Push valve in section" x={wasteX - wasteHalf} y={rearBaseY - .5} width={2 * wasteHalf} height={1.5} rx={.5} fill={pal.cut} stroke={pal.ink} strokeWidth={.8 * pal.lw} />
         {!broken && <g stroke={pal.mid} strokeWidth={.7 * pal.lw} strokeDasharray="2 2">
           <line x1={wasteX - wasteHalf} x2={wasteX - wasteHalf} y1={channelBottomY} y2={oy + h} />
           <line x1={wasteX + wasteHalf} x2={wasteX + wasteHalf} y1={channelBottomY} y2={oy + h} />
         </g>}
-        {(!compact || showDimensions) && <>
-          <polyline points={`${basinBackX + lidW / 2},${rearBaseY} ${basinBackX + lidW / 2},${labelY + 4} ${labelX - 3},${labelY + 4}`} fill="none" stroke={pal.mid} strokeWidth={.7 * pal.lw} />
-          <text x={labelX} y={labelY + 6} className="technical-label">CONCEALED COVER</text>
+        {!compact && <>
+          <polyline points={`${wasteX},${rearBaseY - 2} ${wasteX},${labelY + 4} ${labelX - 3},${labelY + 4}`} fill="none" stroke={pal.mid} strokeWidth={.7 * pal.lw} />
+          <text x={labelX} y={labelY + 6} className="technical-label">{compact ? 'LID / PUSH VALVE' : `${d.coverPlateDepth} mm COVER / PUSH VALVE`}</text>
           {/* Beside the channel, under the slope: clear of the floor and the underside at any height. */}
           <text x={slopeStartX + 5} y={channelBottomY} className="technical-label">DRAIN CHANNEL</text>
         </>}
@@ -289,12 +309,12 @@ export function SideView({ g, compact = false, showDimensions = !compact, svgRef
       <text x={backX} y={oy + h + 14} className="orientation-label">REAR</text>
       <text x={frontX} y={oy + h + 14} textAnchor="end" className="orientation-label">FRONT</text>
       <DimensionLine x1={backX} y1={oy + h} x2={frontX} y2={oy + h} label={`${d.overallDepth} mm`} offset={compact ? 30 : 42} compact={compact} />
-      <DimensionLine x1={frontX} y1={oy} x2={frontX} y2={oy + h} label={`${d.overallHeight} mm${broken ? ' (broken)' : ''}`} offset={compact ? 27 : 52} vertical compact={compact} />
+      {!detail && <DimensionLine x1={frontX} y1={oy} x2={frontX} y2={oy + h} label={`${d.overallHeight} mm${broken ? ' (broken)' : ''}`} offset={compact ? 27 : 52} vertical compact={compact} />}
       {/* Compact sheets dimension the bowl depths through the rims, leaving the cavity clear. */}
       {/* Basin levels are measured down from the finished top surface. */}
       <DimensionLine x1={basinBackX} y1={oy} x2={basinBackX} y2={rearBaseY} label={`${Math.round(g.bowlDepthRear)} mm`} offset={compact ? -16 : 28} vertical compact={compact} />
       <DimensionLine x1={basinFrontX} y1={oy} x2={basinFrontX} y2={frontBaseY} label={`${Math.round(g.bowlDepthFront)} mm`} offset={compact ? 16 : -28} vertical compact={compact} />
-      {d.upstandEnabled && <DimensionLine x1={backX} y1={oy - d.backUpstandHeight * scale} x2={backX} y2={oy} label={`${d.backUpstandHeight} mm`} offset={-38} vertical />}
+      {d.upstandEnabled && !detail && <DimensionLine x1={backX} y1={oy - shownUpstand * scale} x2={backX} y2={oy} label={`${d.backUpstandHeight} mm`} offset={-38} vertical />}
       {funnel && <>
         <DimensionLine x1={drainSX} y1={oy} x2={drainSX} y2={drainBaseY - 4} label={`${Math.round(g.bowlDepthDrain)} mm`} vertical compact={compact} />
         <g className="fall-callout">
@@ -315,17 +335,20 @@ export function SideView({ g, compact = false, showDimensions = !compact, svgRef
 }
 
 export function AxonometricView({ g, svgRef, sheet }: { g: SinkGeometry; svgRef?: Ref<SVGSVGElement>; sheet?: { x: number; y: number; width: number; height: number } }) {
+  const clipId = `basin-${useId()}`
   const pal = usePalette()
   const d = g.design
   const W = d.overallWidth, D = d.overallDepth, H = d.overallHeight
   // True three-axis projection: width drops to the right while depth rises,
   // exposing both the front and right exterior faces.
-  const scale = Math.min(720 / (W * .84 + D * .42), 350 / (H + W * .12 + D * .26))
+  const widthRise = .16, depthRise = .58
+  const upstandHeight = d.upstandEnabled ? d.backUpstandHeight : 0
+  const scale = Math.min(720 / (W * .84 + D * .42), 350 / (H + upstandHeight + W * widthRise + D * depthRise))
   const originX = 500
-  const originY = 155
+  const originY = 155 + upstandHeight * scale
   const project = ([x, y, z]: [number, number, number]): Point2D => ({
     x: originX + (x * .84 - z * .42) * scale,
-    y: originY + (x * .12 + z * .26 - y) * scale,
+    y: originY + (x * widthRise + z * depthRise - y) * scale,
   })
   const points = (...items: Point2D[]) => items.map((point) => `${point.x},${point.y}`).join(' ')
   const path = (...items: Point2D[]) => `${items.map((point, index) => `${index ? 'L' : 'M'} ${point.x} ${point.y}`).join(' ')} Z`
@@ -336,7 +359,50 @@ export function AxonometricView({ g, svgRef, sheet }: { g: SinkGeometry; svgRef?
   const BBR = project([xR, -H, zB]), BFR = project([xR, -H, zF]), BFL = project([xL, -H, zF])
   const IBL = project([bxL, 0, bzB]), IBR = project([bxR, 0, bzB]), IFR = project([bxR, 0, bzF]), IFL = project([bxL, 0, bzF])
   const rimPath = `${path(OBL, OBR, OFR, OFL)} ${path(IBL, IFL, IFR, IBR)}`
-  const openingCenter = { x: (IBL.x + IBR.x + IFR.x + IFL.x) / 4, y: (IBL.y + IBR.y + IFR.y + IFL.y) / 4 }
+  const basinInteriors = g.basins.map((basin, index) => {
+    const l = xL + basin.x, r = l + basin.width
+    const lid = g.concealedLid
+    const rearY = -g.bowlDepthRear, frontY = -g.bowlDepthFront
+    const startZ = bzF - g.slopeRun
+    const coverZ = bzB + (lid?.depth ?? 0)
+    const drain = g.drains[index]
+    const corner = [project([l, rearY, startZ]), project([r, rearY, startZ]), project([r, frontY, bzF]), project([l, frontY, bzF])]
+    const drainZ = zB + drain.y
+    const drainDepth = g.fallToDrain ? g.bowlDepthDrain : g.bowlDepthRear
+      + (g.bowlDepthFront - g.bowlDepthRear) * Math.max(0, (drainZ - startZ) / g.slopeRun)
+    const centre = project([xL + drain.x, -drainDepth, drainZ])
+    const circle = (diameter: number) => points(...Array.from({ length: 24 }, (_, i) => {
+      const a = i * Math.PI / 12
+      return project([xL + drain.x + Math.cos(a) * diameter / 2, -drainDepth, drainZ + Math.sin(a) * diameter / 2])
+    }))
+    const rect = (z0: number, z1: number, y: number) => points(project([l, y, z0]), project([r, y, z0]), project([r, y, z1]), project([l, y, z1]))
+    const opening = rect(bzB, bzF, 0)
+    const id = `${clipId}-${index}`
+    return <g key={index}>
+      <clipPath id={id}><polygon points={opening} /></clipPath>
+      <g clipPath={`url(#${id})`} stroke={pal.soft} strokeWidth={.65 * pal.lw} strokeLinejoin="round">
+        <polygon points={points(project([l, 0, bzB]), project([r, 0, bzB]), project([r, rearY, bzB]), project([l, rearY, bzB]))} fill={pal.faceRight} />
+        <polygon points={points(...corner)} fill={pal.basin} />
+        {g.fallToDrain && corner.map((a, i) => <polygon key={i} points={points(a, corner[(i + 1) % 4], centre)} fill={i < 2 ? pal.cut : pal.basin} />)}
+        {lid && <>
+          <polygon points={rect(bzB, coverZ, rearY)} fill={pal.slab} />
+          <polygon points={rect(coverZ, startZ, rearY)} fill={pal.soft} />
+          <polygon aria-label="Centred push valve" points={circle(lid.valveDiameter)} fill={pal.slab} stroke={pal.ink} />
+        </>}
+        {d.drainType === 'Circular' && <polygon points={circle(d.drainDiameter)} fill={pal.cut} stroke={pal.ink} />}
+        {d.drainType === 'Linear' && (() => {
+          const halfLength = Math.min(d.drainLength, basin.width) / 2
+          const x = xL + drain.x
+          const z0 = drainZ - d.drainWidth / 2, z1 = drainZ + d.drainWidth / 2
+          return <polygon points={points(project([x - halfLength, -drainDepth, z0]), project([x + halfLength, -drainDepth, z0]),
+            project([x + halfLength, -drainDepth, z1]), project([x - halfLength, -drainDepth, z1]))} fill={pal.ink} />
+        })()}
+        {[l, r].map(x => <polygon key={x} points={points(project([x, 0, bzB]), project([x, 0, bzF]), project([x, frontY, bzF]),
+          project([x, rearY, startZ]), project([x, rearY, bzB]))} fill={x === l ? pal.faceFront : pal.faceRight} />)}
+        <polygon points={points(project([l, 0, bzF]), project([r, 0, bzF]), corner[2], corner[3])} fill={pal.faceFront} />
+      </g>
+    </g>
+  })
   const taps = g.tapHoles.map((hole) => project([hole.x - W / 2, 1, zB + hole.y]))
   const dividers = g.basins.slice(1).map((basin) => {
     const x1 = xL + basin.x - g.dividerWidth, x2 = xL + basin.x
@@ -344,7 +410,7 @@ export function AxonometricView({ g, svgRef, sheet }: { g: SinkGeometry; svgRef?
   })
 
   // On the client sheet the view is nested and cropped tight to the projected shell plus its dimension lines.
-  const shell = [OBL, OBR, OFR, OFL, BBR, BFR, BFL]
+  const shell = [OBL, OBR, OFR, OFL, BBR, BFR, BFL, ...[xL, xR].flatMap(x => [project([x, upstandHeight, zB]), project([x, upstandHeight, zF])])]
   const pad = 74
   const minX = Math.min(...shell.map((p) => p.x)) - pad, maxX = Math.max(...shell.map((p) => p.x)) + pad
   const minY = Math.min(...shell.map((p) => p.y)) - pad, maxY = Math.max(...shell.map((p) => p.y)) + pad
@@ -355,22 +421,29 @@ export function AxonometricView({ g, svgRef, sheet }: { g: SinkGeometry; svgRef?
     <SvgDefs />
     {!sheet && <>
       <text x="32" y="34" className="view-title">AXONOMETRIC VIEW</text>
-      <text x="32" y="53" className="view-subtitle">External shell projection · Internal geometry omitted · Not to scale</text>
+      <text x="32" y="53" className="view-subtitle">Porcelain shell and basin interior · Not to scale</text>
     </>}
 
     <polygon className="iso-face-front" points={points(OFL, OFR, BFR, BFL)} fill={pal.faceFront} stroke={pal.ink} strokeWidth={1.9 * pal.lw} />
     <polygon className="iso-face-right" points={points(OBR, OFR, BFR, BBR)} fill={pal.faceRight} stroke={pal.ink} strokeWidth={1.75 * pal.lw} />
     <polygon className="iso-opening" points={points(IBL, IBR, IFR, IFL)} fill={pal.opening} stroke="none" />
+    {basinInteriors}
     <path className="iso-rim" d={rimPath} fill={pal.rim} fillRule="evenodd" stroke="none" />
     <polygon points={points(OBL, OBR, OFR, OFL)} fill="none" stroke={pal.ink} strokeWidth={1.8 * pal.lw} />
     <polygon className="iso-opening-outline" points={points(IBL, IBR, IFR, IFL)} fill="none" stroke={pal.soft} strokeWidth={.85 * pal.lw} />
-    {g.basins.length === 1 && !sheet && <text x={openingCenter.x} y={openingCenter.y + 3} textAnchor="middle" className="iso-opening-label">BASIN OPENING</text>}
     {dividers.map((divider, index) => <polygon key={index} points={divider} fill={pal.rim} stroke={pal.soft} strokeWidth={.85 * pal.lw} />)}
     {d.tapType === 'Deck Mounted' && taps.map((tap, index) => <ellipse key={index} className="iso-tap-hole" cx={tap.x} cy={tap.y} rx={Math.max(3, d.tapHoleDiameter * scale * .4)} ry={Math.max(1.3, d.tapHoleDiameter * scale * .1)} fill={pal.rim} stroke={pal.ink} strokeWidth={.8 * pal.lw} />)}
+    {upstandHeight > 0 && <g stroke={pal.ink} strokeWidth={pal.lw}>
+      <polygon aria-label="Rear upstand" points={points(OBL, OBR, project([xR, upstandHeight, zB]), project([xL, upstandHeight, zB]))} fill={pal.faceFront} />
+      {d.sideUpstandsEnabled && [xL, xR].map(x => <g key={x} aria-label="Side upstand">
+        <polygon points={points(project([x, 0, zB]), project([x, 0, zF]), project([x, upstandHeight, zF]), project([x, upstandHeight, zB]))} fill={pal.faceRight} />
+        <polygon points={points(project([x, upstandHeight, zB]), project([x, upstandHeight, zF]), project([x + (x === xL ? 1 : -1) * d.porcelainThickness, upstandHeight, zF]), project([x + (x === xL ? 1 : -1) * d.porcelainThickness, upstandHeight, zB]))} fill={pal.rim} />
+      </g>)}
+    </g>}
 
-    <ProjectedDimension a={BFL} b={BFR} label={`${W} mm  OVERALL WIDTH`} offset={54} />
-    <ProjectedDimension a={OBL} b={OFL} label={`${D} mm  OVERALL DEPTH`} offset={26} />
-    <ProjectedDimension a={OBR} b={BBR} label={`${H} mm  OVERALL HEIGHT`} offset={-42} />
+    <ProjectedDimension a={BFL} b={BFR} label={`${W} mm${sheet ? '' : '  OVERALL WIDTH'}`} offset={54} />
+    <ProjectedDimension a={OBL} b={OFL} label={`${D} mm${sheet ? '' : '  OVERALL DEPTH'}`} offset={26} />
+    <ProjectedDimension a={OBR} b={BBR} label={`${H} mm${sheet ? '' : '  OVERALL HEIGHT'}`} offset={-42} />
 
     {!sheet && <>
       <rect x="100" y="490" width="800" height="72" fill="#fafaf7" stroke={pal.pale} />

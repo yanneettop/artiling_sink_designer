@@ -44,6 +44,8 @@ export interface SinkDesign {
   finish: Finish
   materialNotes: string
   materialSupply: MaterialSupply
+  /** Confirmed slab selection and thickness may be shown on the client drawing. */
+  slabConfirmed: boolean
   /** Actual supplier cost of the porcelain in GBP, before handling / waste allowance. */
   materialCost: number
   overallWidth: number
@@ -70,6 +72,10 @@ export interface SinkDesign {
   overflow: boolean
   upstandEnabled: boolean
   backUpstandHeight: number
+  /** Full-depth left and right returns, sharing the rear upstand height. */
+  sideUpstandsEnabled: boolean
+  /** Side walls meet the outside edges of the sink in the room preview. */
+  wallToWall: boolean
   drawersEnabled: boolean
   drawerCount: number
   drawerAutoWidth: boolean
@@ -131,12 +137,12 @@ export function createId(): string {
 export const createDefaultDesign = (reference = 'AS-SINK-001'): SinkDesign => ({
   id: createId(), updatedAt: new Date().toISOString(),
   clientName: '', projectName: '', reference, notes: '', siteLocation: '',
-  material: '', finish: 'Matt', materialNotes: '', materialSupply: 'TBC', materialCost: 0,
+  material: '', finish: 'Matt', materialNotes: '', materialSupply: 'TBC', slabConfirmed: false, materialCost: 0,
   overallWidth: 800, overallDepth: 450, overallHeight: 250, porcelainThickness: 12,
   leftRimWidth: 50, rightRimWidth: 50, frontRimWidth: 50, rearRimWidth: 80,
   basinOpeningManual: false, basinOpeningWidth: 700, basinOpeningDepth: 320,
   basinCount: 1, mountingType: 'Supported', shapeType: 'Rectangular', overflow: false,
-  upstandEnabled: false, backUpstandHeight: 100,
+  upstandEnabled: false, backUpstandHeight: 100, sideUpstandsEnabled: false, wallToWall: false,
   drawersEnabled: false, drawerCount: 2, drawerAutoWidth: true, drawerWidth: 800,
   drawerDepth: 430, drawerHeights: [240, 240], equalDrawerHeights: true, drawerGap: 0, drawerTopGap: 0,
   vanityCladding: false, shelfCount: 0,
@@ -145,7 +151,7 @@ export const createDefaultDesign = (reference = 'AS-SINK-001'): SinkDesign => ({
   rearBowlDepth: DEFAULT_REAR_DRAIN_LEVEL_MM, frontBowlDepth: DEFAULT_FRONT_BASIN_DEPTH_MM,
   drainType: 'Concealed Linear', concealedDetail: 'Standard', drainPosition: 'Rear', drainDiameter: 45,
   drainLength: 700, drainWidth: 40, drainOffsetBack: 32, drainOffsetLeft: 38,
-  centreDrainAutomatically: true, coverPlateWidth: 700, coverPlateDepth: 40, coverPlateFullWidth: true, drainGap: 5,
+  centreDrainAutomatically: true, coverPlateWidth: 700, coverPlateDepth: 100, coverPlateFullWidth: true, drainGap: 5,
   tapType: 'Deck Mounted', tapHoleCount: 1, tapHoleDiameter: 35,
   tapPosition: 'Centre', tapOffsetBack: 25, tapOffsetLeft: 400,
   deliveryType: 'London', manualDelivery: 0, installationType: 'Standard', manualInstallation: 0, templating: 'None',
